@@ -1,81 +1,509 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Wrong Door</title>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<title>Panic Door v2</title>
 <style>
-*{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif}
-body{background:#111;color:#fff;text-align:center}
-h1{margin-top:20px}
-#round{font-size:24px;margin:20px}
-#countdown{font-size:50px;color:#ffcc00;margin:20px}
-#doors{display:flex;justify-content:center;flex-wrap:wrap;gap:20px;margin-top:30px}
-.door{width:120px;height:180px;background:#663300;border:4px solid #3d1f00;border-radius:10px;cursor:pointer;transition:.2s;display:flex;align-items:center;justify-content:center;font-size:24px}
-.door:hover{transform:scale(1.05)}
-.selected{border:5px solid #00ff88}
-.correct{background:#00aa44!important}
-.wrong{background:#cc0000!important}
-#message{font-size:30px;margin-top:30px;min-height:40px}
-button{margin-top:20px;padding:12px 25px;font-size:18px;cursor:pointer}
+  *{box-sizing:border-box;margin:0;padding:0;font-family:Arial,Helvetica,sans-serif}
+  body{
+    background:radial-gradient(circle at top,#24243e,#111 60%);
+    color:#fff;
+    overflow:hidden;
+    touch-action:none;
+  }
+  #ui{
+    position:fixed;
+    top:0;left:0;right:0;
+    z-index:20;
+    padding:12px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:10px;
+    background:linear-gradient(to bottom,rgba(0,0,0,.75),rgba(0,0,0,0));
+    pointer-events:none;
+  }
+  .panel{
+    background:rgba(0,0,0,.5);
+    border:1px solid rgba(255,255,255,.15);
+    border-radius:14px;
+    padding:10px 14px;
+    box-shadow:0 8px 20px rgba(0,0,0,.25);
+  }
+  #title{font-weight:900;font-size:18px;letter-spacing:.5px}
+  #timer{font-size:38px;font-weight:900;color:#ffd447;text-shadow:0 0 12px #ff6}
+  #status{font-size:14px;opacity:.9}
+  #game{
+    position:relative;
+    width:100vw;
+    height:100vh;
+    overflow:hidden;
+  }
+  #arena{
+    position:absolute;
+    inset:90px 10px 10px 10px;
+    border-radius:24px;
+    background:
+      linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px),
+      linear-gradient(180deg,#1b1b2e,#11111b);
+    background-size:40px 40px,40px 40px,100% 100%;
+    border:2px solid rgba(255,255,255,.1);
+    box-shadow:inset 0 0 60px rgba(0,0,0,.8);
+  }
+  #doors{
+    position:absolute;
+    left:0;right:0;top:12px;
+    display:flex;
+    justify-content:center;
+    gap:12px;
+    z-index:4;
+    padding:0 10px;
+  }
+  .door{
+    position:relative;
+    width:64px;
+    height:92px;
+    border-radius:10px 10px 4px 4px;
+    background:linear-gradient(90deg,#5d2d16,#8b451c,#5d2d16);
+    border:4px solid #2b1409;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:22px;
+    font-weight:900;
+    box-shadow:0 10px 20px rgba(0,0,0,.45);
+  }
+  .door::after{
+    content:"";
+    position:absolute;
+    right:10px;
+    top:46px;
+    width:8px;height:8px;
+    background:#ffd447;
+    border-radius:50%;
+  }
+  .door.hint-smoke{box-shadow:0 0 28px rgba(0,255,120,.9)}
+  .door.hint-light{animation:blink .35s infinite alternate}
+  .door.hint-blood{background:linear-gradient(90deg,#3a0909,#7d1111,#3a0909)}
+  .door.hint-ice{box-shadow:0 0 28px rgba(80,220,255,.9)}
+  .door.correct{
+    background:linear-gradient(90deg,#067d3f,#18d26e,#067d3f)!important;
+    border-color:#b8ffd6;
+    transform:scale(1.1);
+  }
+  .door.wrong{
+    background:linear-gradient(90deg,#420000,#d00000,#420000)!important;
+    border-color:#ffaaaa;
+    animation:shake .15s infinite;
+  }
+  .player{
+    position:absolute;
+    width:20px;height:20px;
+    border-radius:50%;
+    transform:translate(-50%,-50%);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:12px;
+    font-weight:900;
+    z-index:5;
+    box-shadow:0 4px 10px rgba(0,0,0,.5);
+    transition:opacity .2s;
+  }
+  .bot{background:#4da3ff}
+  .human{background:#ffdf4d;color:#111;width:26px;height:26px;border:3px solid white;z-index:8}
+  .dead{opacity:.18;filter:grayscale(1)}
+  .ghost{background:rgba(255,255,255,.18)!important;border:1px solid rgba(255,255,255,.3);color:white}
+  .name{
+    position:absolute;
+    top:-18px;
+    font-size:10px;
+    white-space:nowrap;
+    left:50%;
+    transform:translateX(-50%);
+    text-shadow:0 1px 4px #000;
+  }
+  .vote{
+    position:absolute;
+    top:110px;
+    width:64px;
+    text-align:center;
+    font-size:12px;
+    color:#ffd447;
+    font-weight:900;
+    z-index:6;
+    text-shadow:0 1px 4px #000;
+  }
+  .fx{
+    position:absolute;
+    transform:translate(-50%,-50%);
+    pointer-events:none;
+    z-index:10;
+    font-size:42px;
+    animation:pop .75s ease-out forwards;
+  }
+  .toast{
+    position:absolute;
+    left:50%;
+    top:48%;
+    transform:translate(-50%,-50%);
+    z-index:30;
+    font-size:34px;
+    font-weight:900;
+    text-align:center;
+    padding:18px 24px;
+    border-radius:20px;
+    background:rgba(0,0,0,.75);
+    border:1px solid rgba(255,255,255,.18);
+    box-shadow:0 18px 50px rgba(0,0,0,.5);
+    animation:toast .35s ease-out;
+  }
+  #controls{
+    position:fixed;
+    left:0;right:0;bottom:14px;
+    z-index:50;
+    display:flex;
+    justify-content:center;
+    gap:12px;
+    pointer-events:auto;
+  }
+  button{
+    border:none;
+    border-radius:16px;
+    padding:14px 18px;
+    font-size:16px;
+    font-weight:900;
+    color:#111;
+    background:#ffd447;
+    box-shadow:0 8px 0 #a87c00,0 12px 26px rgba(0,0,0,.4);
+    cursor:pointer;
+  }
+  button:active{transform:translateY(4px);box-shadow:0 4px 0 #a87c00}
+  #hint{
+    position:fixed;
+    left:50%;
+    bottom:82px;
+    transform:translateX(-50%);
+    z-index:40;
+    background:rgba(0,0,0,.5);
+    border-radius:12px;
+    padding:8px 12px;
+    font-size:13px;
+    color:#ddd;
+    text-align:center;
+    max-width:92vw;
+  }
+  @keyframes blink{from{filter:brightness(1)}to{filter:brightness(1.8)}}
+  @keyframes shake{0%{transform:translateX(0)}50%{transform:translateX(3px)}100%{transform:translateX(-3px)}}
+  @keyframes pop{0%{opacity:1;transform:translate(-50%,-50%) scale(.4)}100%{opacity:0;transform:translate(-50%,-130%) scale(1.5)}}
+  @keyframes toast{from{opacity:0;transform:translate(-50%,-45%) scale(.8)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+  @media(max-width:700px){
+    .door{width:44px;height:72px;font-size:16px;border-width:3px}
+    .door::after{right:7px;top:36px;width:6px;height:6px}
+    #doors{gap:6px}
+    .vote{width:44px;top:86px;font-size:10px}
+    #timer{font-size:30px}
+    .panel{padding:8px 10px}
+    #title{font-size:14px}
+  }
 </style>
 </head>
 <body>
-<h1>🚪 WRONG DOOR</h1>
-<div id="round">Ronda 1</div>
-<div id="countdown">10</div>
-<div id="doors"></div>
-<div id="message"></div>
-<button onclick="startGame()">Nueva Partida</button>
+<div id="game">
+  <div id="ui">
+    <div class="panel">
+      <div id="title">🚪 PANIC DOOR</div>
+      <div id="status">Ronda 1 · 31 vivos</div>
+    </div>
+    <div id="timer" class="panel">10</div>
+    <div class="panel" id="mode">Evento: Normal</div>
+  </div>
+  <div id="arena">
+    <div id="doors"></div>
+  </div>
+  <div id="hint">Toca una puerta para correr hacia ella. Los bots cambiarán de opinión y crearán estampidas.</div>
+  <div id="controls">
+    <button onclick="newGame()">Nueva partida</button>
+    <button onclick="randomDoor()">Puerta aleatoria</button>
+  </div>
+</div>
+
 <script>
-let round=1,selectedDoor=null,countdown=10,timer;
-const doorsContainer=document.getElementById("doors");
-const roundText=document.getElementById("round");
-const countdownText=document.getElementById("countdown");
-const message=document.getElementById("message");
-function startGame(){round=1;message.innerHTML="";nextRound();}
-function nextRound(){
-selectedDoor=null;
-roundText.innerHTML="Ronda "+round;
-let doorCount=Math.min(5+round,15);
-doorsContainer.innerHTML="";
-for(let i=1;i<=doorCount;i++){
-const door=document.createElement("div");
-door.classList.add("door");
-door.innerHTML=i;
-door.onclick=()=>{
-document.querySelectorAll(".door").forEach(d=>d.classList.remove("selected"));
-door.classList.add("selected");
-selectedDoor=i;
-};
-doorsContainer.appendChild(door);
+const arena = document.getElementById("arena");
+const doorsEl = document.getElementById("doors");
+const timerEl = document.getElementById("timer");
+const statusEl = document.getElementById("status");
+const modeEl = document.getElementById("mode");
+
+let round = 1;
+let players = [];
+let doors = [];
+let correctDoor = 0;
+let selectedDoor = null;
+let timeLeft = 10;
+let state = "choosing";
+let tickTimer = null;
+let frame = null;
+let eventName = "Normal";
+
+const botNames = ["Max","Luna","Neo","Kai","Zoe","Rex","Mia","Leo","Nia","Fox","Ari","Tom","Uma","Paz","Ivo","Ray","Noa","Bam","Sol","Jax","Eli","Ada","Gus","Oli","Nox","Eva","Tao","Lux","Kim","Rio"];
+
+function rect(){
+  return arena.getBoundingClientRect();
 }
-countdown=10;
-countdownText.innerHTML=countdown;
-clearInterval(timer);
-timer=setInterval(()=>{
-countdown--;
-countdownText.innerHTML=countdown;
-if(countdown<=0){clearInterval(timer);revealResult();}
-},1000);
+
+function newGame(){
+  round = 1;
+  players = [];
+  const r = rect();
+  players.push(makePlayer("TÚ", true, r.width/2, r.height-50));
+  for(let i=0;i<30;i++){
+    players.push(makePlayer(botNames[i] || ("Bot"+i), false, 40 + Math.random()*(r.width-80), r.height - 40 - Math.random()*90));
+  }
+  startRound();
 }
-function revealResult(){
-const doorCount=document.querySelectorAll(".door").length;
-const correctDoor=Math.floor(Math.random()*doorCount)+1;
-document.querySelectorAll(".door").forEach((door,index)=>{
-let number=index+1;
-if(number===correctDoor) door.classList.add("correct");
-else door.classList.add("wrong");
-});
-if(selectedDoor===correctDoor){
-message.innerHTML="✅ ¡Has sobrevivido!";
-round++;
-setTimeout(()=>nextRound(),2500);
-}else{
-message.innerHTML="💀 WRONG DOOR";
+
+function makePlayer(name, human, x, y){
+  const el = document.createElement("div");
+  el.className = "player " + (human ? "human" : "bot");
+  el.innerHTML = human ? "TÚ" : "";
+  const label = document.createElement("div");
+  label.className = "name";
+  label.textContent = name;
+  el.appendChild(label);
+  arena.appendChild(el);
+  return {
+    name,human,el,x,y,alive:true,ghost:false,targetDoor:null,
+    speed: human ? 2.7 : 1.8 + Math.random()*1.7,
+    indecision: Math.random(),
+    crowdBias: .35 + Math.random()*.55
+  };
 }
+
+function startRound(){
+  state = "choosing";
+  selectedDoor = null;
+  timeLeft = Math.max(5, 11 - round);
+  chooseEvent();
+  createDoors();
+  correctDoor = Math.floor(Math.random()*doors.length);
+  assignHints();
+  players.forEach(p=>{
+    if(p.alive){
+      p.targetDoor = Math.floor(Math.random()*doors.length);
+      p.ghost = false;
+      p.el.classList.remove("dead","ghost");
+    }
+  });
+  updateStatus();
+  clearInterval(tickTimer);
+  tickTimer = setInterval(tick,1000);
+  if(frame) cancelAnimationFrame(frame);
+  loop();
+  showToast("RONDA " + round + "<br><small>¡Elige una puerta!</small>", 1000);
 }
-startGame();
+
+function chooseEvent(){
+  const events = ["Normal","Pista falsa","Estampida","Oscuridad","Traidor"];
+  eventName = events[Math.floor(Math.random()*events.length)];
+  modeEl.textContent = "Evento: " + eventName;
+}
+
+function createDoors(){
+  doorsEl.innerHTML = "";
+  doors = [];
+  const count = Math.min(4 + round*2, 12);
+  for(let i=0;i<count;i++){
+    const d = document.createElement("div");
+    d.className = "door";
+    d.textContent = i+1;
+    d.onclick = () => chooseDoor(i);
+    doorsEl.appendChild(d);
+    const vote = document.createElement("div");
+    vote.className = "vote";
+    vote.textContent = "0";
+    arena.appendChild(vote);
+    doors.push({el:d,voteEl:vote,x:0,y:0,hint:false});
+  }
+  setTimeout(positionDoorVotes, 50);
+}
+
+function positionDoorVotes(){
+  const a = arena.getBoundingClientRect();
+  doors.forEach((d,i)=>{
+    const dr = d.el.getBoundingClientRect();
+    d.x = dr.left - a.left + dr.width/2;
+    d.y = dr.top - a.top + dr.height + 25;
+    d.voteEl.style.left = (dr.left - a.left) + "px";
+  });
+}
+
+function assignHints(){
+  const classes = ["hint-smoke","hint-light","hint-blood","hint-ice"];
+  doors.forEach(d=>d.el.className="door");
+  let hinted = correctDoor;
+  if(eventName === "Pista falsa") hinted = Math.floor(Math.random()*doors.length);
+  if(eventName === "Normal" && Math.random()<.45) hinted = correctDoor;
+  if(eventName === "Traidor" && Math.random()<.5) hinted = correctDoor;
+  doors[hinted].el.classList.add(classes[Math.floor(Math.random()*classes.length)]);
+}
+
+function chooseDoor(i){
+  if(state !== "choosing") return;
+  selectedDoor = i;
+  players[0].targetDoor = i;
+  doors.forEach(d=>d.el.style.outline="none");
+  doors[i].el.style.outline="4px solid #fff";
+}
+
+function randomDoor(){
+  chooseDoor(Math.floor(Math.random()*doors.length));
+}
+
+function tick(){
+  if(state !== "choosing") return;
+  timeLeft--;
+  timerEl.textContent = timeLeft;
+  botDecisions();
+  if(timeLeft <= 0){
+    clearInterval(tickTimer);
+    reveal();
+  }
+}
+
+function botDecisions(){
+  const aliveBots = players.filter(p=>p.alive && !p.human);
+  const counts = doorCounts();
+  let crowdDoor = counts.indexOf(Math.max(...counts));
+  aliveBots.forEach(p=>{
+    let chance = .22 + (timeLeft<=3 ? .35 : 0) + p.indecision*.18;
+    if(eventName === "Estampida" && timeLeft<=4) chance += .35;
+    if(Math.random()<chance){
+      if(Math.random()<p.crowdBias) p.targetDoor = crowdDoor;
+      else p.targetDoor = Math.floor(Math.random()*doors.length);
+    }
+  });
+}
+
+function doorCounts(){
+  const counts = new Array(doors.length).fill(0);
+  players.forEach(p=>{
+    if(p.alive && p.targetDoor !== null) counts[p.targetDoor]++;
+  });
+  doors.forEach((d,i)=>d.voteEl.textContent = counts[i] + " van");
+  return counts;
+}
+
+function loop(){
+  movePlayers();
+  renderPlayers();
+  doorCounts();
+  if(state !== "ended") frame = requestAnimationFrame(loop);
+}
+
+function movePlayers(){
+  if(state !== "choosing") return;
+  positionDoorVotes();
+  const r = rect();
+  players.forEach(p=>{
+    if(!p.alive) return;
+    if(p.targetDoor === null) return;
+    const d = doors[p.targetDoor];
+    let tx = d.x + (Math.random()-.5)*18;
+    let ty = d.y + 55 + (Math.random()-.5)*22;
+    const dx = tx - p.x;
+    const dy = ty - p.y;
+    const dist = Math.hypot(dx,dy) || 1;
+    p.x += dx/dist * p.speed;
+    p.y += dy/dist * p.speed;
+    p.x = Math.max(12,Math.min(r.width-12,p.x));
+    p.y = Math.max(12,Math.min(r.height-12,p.y));
+  });
+}
+
+function renderPlayers(){
+  players.forEach(p=>{
+    p.el.style.left = p.x + "px";
+    p.el.style.top = p.y + "px";
+  });
+}
+
+function reveal(){
+  state = "revealing";
+  doors.forEach((d,i)=>{
+    d.el.classList.add(i===correctDoor ? "correct" : "wrong");
+  });
+  setTimeout(resolveDeaths, 850);
+}
+
+function resolveDeaths(){
+  const deaths = ["💥","🦈","🚂","🌋","👽","⚡","🕳️","🐊","🔥","🌊"];
+  let eliminated = 0;
+  players.forEach(p=>{
+    if(!p.alive) return;
+    const chosen = p.targetDoor;
+    if(chosen !== correctDoor){
+      p.alive = false;
+      p.ghost = true;
+      p.el.classList.add("dead","ghost");
+      eliminated++;
+      fx(p.x,p.y,deaths[Math.floor(Math.random()*deaths.length)]);
+    }else{
+      fx(p.x,p.y,"✅");
+    }
+  });
+
+  const human = players[0];
+  const alive = players.filter(p=>p.alive);
+  updateStatus();
+
+  if(!human.alive){
+    showToast("💀 WRONG DOOR<br><small>Has muerto, pero puedes mirar el caos.</small>", 2200);
+    state = "ended";
+    return;
+  }
+
+  if(alive.length <= 1 || round >= 6){
+    showToast("🏆 ¡HAS ESCAPADO!<br><small>Victoria total</small>", 3000);
+    state = "ended";
+    return;
+  }
+
+  showToast("✅ SOBREVIVES<br><small>" + eliminated + " eliminados</small>", 1800);
+  round++;
+  setTimeout(startRound, 2300);
+}
+
+function updateStatus(){
+  const alive = players.filter(p=>p.alive).length;
+  statusEl.textContent = "Ronda " + round + " · " + alive + " vivos";
+  timerEl.textContent = timeLeft;
+}
+
+function fx(x,y,emoji){
+  const e = document.createElement("div");
+  e.className = "fx";
+  e.textContent = emoji;
+  e.style.left = x + "px";
+  e.style.top = y + "px";
+  arena.appendChild(e);
+  setTimeout(()=>e.remove(),800);
+}
+
+function showToast(html, ms){
+  const old = document.querySelector(".toast");
+  if(old) old.remove();
+  const t = document.createElement("div");
+  t.className = "toast";
+  t.innerHTML = html;
+  document.body.appendChild(t);
+  setTimeout(()=>t.remove(), ms);
+}
+
+window.addEventListener("resize",()=>setTimeout(positionDoorVotes,100));
+setTimeout(newGame,200);
 </script>
 </body>
 </html>
